@@ -11,7 +11,12 @@
 import { justify, unjustify, type JustifyController } from 'justif';
 import { hyphenateEnUS } from 'justif/hyphenate/en-us';
 
-import { selectJustifiable, type ParagraphInfo } from './essay-justify-plan';
+import {
+  planPrintStep,
+  selectJustifiable,
+  type ParagraphInfo,
+  type PrintSignal,
+} from './essay-justify-plan';
 
 const REFRESH_DEBOUNCE_MS = 150;
 
@@ -31,6 +36,8 @@ export function initEssayJustify(): void {
   let controllers: JustifyController[] = [];
   let hyphensSuppressed: HTMLElement[] = [];
   let debounce: number | undefined;
+  let printing = false;
+  const printMedia = window.matchMedia('print');
 
   const inGazette = () => document.documentElement.dataset.readingMode !== 'reader';
 
@@ -74,15 +81,13 @@ export function initEssayJustify(): void {
     if (broken.length > 0) unjustify(broken);
   }
 
-  async function refresh(): Promise<void> {
-    clear();
-    if (!inGazette()) return;
-    const gen = generation;
-    await document.fonts.ready;
-    if (gen !== generation) return;
+  /** Sets the eligible paragraphs at the current measure. justif lays out
+   * synchronously, which the print path depends on; its ready promise
+   * only covers late font loads. */
+  function layout(): JustifyController | undefined {
     const paragraphs = [...essayBody.querySelectorAll<HTMLElement>(':scope > p')];
     const eligible = selectJustifiable(describe(paragraphs)).map((i) => paragraphs[i]);
-    if (eligible.length === 0) return;
+    if (eligible.length === 0) return undefined;
     // justif brings its own TeX hyphenation; the baseline's hyphens: auto
     // must go first or the drop-cap first line sets at full measure
     // instead of wrapping the float (the isolation for justif#4, fixed in
@@ -95,6 +100,17 @@ export function initEssayJustify(): void {
     // so justif's own resize observer would only duplicate that work.
     const controller = justify(eligible, { hyphenate: hyphenateEnUS, observeResize: false });
     controllers.push(controller);
+    return controller;
+  }
+
+  async function refresh(): Promise<void> {
+    clear();
+    if (!inGazette()) return;
+    const gen = generation;
+    await document.fonts.ready;
+    if (gen !== generation) return;
+    const controller = layout();
+    if (!controller) return;
     await controller.ready;
     if (gen !== generation) return;
     // Let the settled layout paint before the defensive overflow sweep.
@@ -105,6 +121,9 @@ export function initEssayJustify(): void {
 
   function scheduleRefresh(): void {
     window.clearTimeout(debounce);
+    // The print handlers own the layout until printing ends, and rebuild
+    // the screen layout themselves afterwards.
+    if (printing) return;
     debounce = window.setTimeout(() => void refresh(), REFRESH_DEBOUNCE_MS);
   }
 
@@ -124,12 +143,45 @@ export function initEssayJustify(): void {
   // flow's width, which is why the toolbar event above exists.
   let lastWidth = flow.getBoundingClientRect().width;
   const observer = new ResizeObserver((entries) => {
+    if (printing) return;
     const width = entries[entries.length - 1]?.contentRect.width ?? lastWidth;
     if (Math.abs(width - lastWidth) < 0.5) return;
     lastWidth = width;
     scheduleRefresh();
   });
   observer.observe(flow);
+
+  // Printing sets the essay again at the page's measure (see planPrintStep).
+  // Everything here runs synchronously: the print layout is captured
+  // before any timer or animation frame would run.
+  function onPrintSignal(signal: PrintSignal): void {
+    const step = planPrintStep(signal, { printing, printMediaMatches: printMedia.matches });
+    printing = step.printing;
+    switch (step.action) {
+      case 'layout-for-print':
+        window.clearTimeout(debounce);
+        clear();
+        if (!inGazette()) return;
+        layout();
+        revertOverflowing();
+        return;
+      case 'clear':
+        window.clearTimeout(debounce);
+        clear();
+        return;
+      case 'restore-screen':
+        lastWidth = flow.getBoundingClientRect().width;
+        void refresh();
+        return;
+      case 'none':
+        return;
+    }
+  }
+  window.addEventListener('beforeprint', () => onPrintSignal('beforeprint'));
+  window.addEventListener('afterprint', () => onPrintSignal('afterprint'));
+  printMedia.addEventListener('change', (event) =>
+    onPrintSignal(event.matches ? 'print-media-on' : 'print-media-off')
+  );
 
   void refresh();
 }
