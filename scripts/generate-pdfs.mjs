@@ -55,19 +55,41 @@ const MIN_LAST_PAGE_FILL = 0.28;
 /* The house setting, and how far a sheet may be reset from it to avoid a
    nearly blank last page: leading by up to a pixel either way, the space
    between paragraphs from none to eight pixels. Candidates are tried
-   nearest the house setting first; the type size and measure never
-   change, so every sheet reads as the same paper. */
-const HOUSE = { paragraphGap: 3, leading: 16.4 };
+   nearest the house setting first; the type size and measure stay. */
+const HOUSE = { size: 12.6, paragraphGap: 3, leading: 16.4 };
+
+function nearestFirst(settings) {
+  const distance = (s) =>
+    Math.abs(s.size - HOUSE.size) / 0.1 +
+    Math.abs(s.leading - HOUSE.leading) / 0.2 +
+    Math.abs(s.paragraphGap - HOUSE.paragraphGap) / 1.5;
+  return settings.sort((x, y) => distance(x) - distance(y));
+}
+
 const SETTINGS = (() => {
   const settings = [];
   for (let leading = 15.4; leading <= 17.41; leading += 0.2) {
     for (const paragraphGap of [0, 1, 2, 3, 4, 5, 6, 8]) {
-      settings.push({ paragraphGap, leading: Math.round(leading * 10) / 10 });
+      settings.push({ size: HOUSE.size, paragraphGap, leading: Math.round(leading * 10) / 10 });
     }
   }
-  const distance = (s) =>
-    Math.abs(s.leading - HOUSE.leading) / 0.2 + Math.abs(s.paragraphGap - HOUSE.paragraphGap) / 1.5;
-  return settings.sort((x, y) => distance(x) - distance(y));
+  return nearestFirst(settings);
+})();
+
+/* The last resort, for an essay that spills a few lines past a page no
+   leading can pull back (No. 50): type up to about six per cent smaller
+   on proportionally closer leading, accepted only if it brings the essay
+   onto whole pages. Still the same face; never below 8.9pt. */
+const SMALLER_SETTINGS = (() => {
+  const settings = [];
+  for (const size of [12.4, 12.2, 12, 11.8]) {
+    for (const ratio of [1.3, 1.28, 1.26]) {
+      for (const paragraphGap of [0, 1, 2, 3]) {
+        settings.push({ size, paragraphGap, leading: Math.round(size * ratio * 10) / 10 });
+      }
+    }
+  }
+  return nearestFirst(settings);
 })();
 
 function escapeHtml(text) {
@@ -178,7 +200,7 @@ function sheetHtml(essay, masthead, setting) {
 <title>${escapeHtml(`${runningTitle} ${essay.topic}`)} — Federalist Reader</title>
 <link rel="stylesheet" href="/sheet/newspaper.css">
 <style>
-  :root { --paragraph-gap: ${setting.paragraphGap}px; --body-leading: ${setting.leading}px; }
+  :root { --body-size: ${setting.size}px; --paragraph-gap: ${setting.paragraphGap}px; --body-leading: ${setting.leading}px; }
   @page {
     @top-left { content: ${cssString(runningTitle)}; }
     @top-right { content: ${cssString(essay.dateline)}; }
@@ -308,9 +330,19 @@ function chromePath() {
 async function layOut(browser, base, pages, essay, masthead, setting) {
   const path = `/essay/${essay.id}.html`;
   pages.set(path, sheetHtml(essay, masthead, setting));
-  const page = await browser.newPage({ viewport: { width: 816, height: 1056 } });
-  await page.goto(base + path, { waitUntil: 'load' });
-  await page.waitForFunction(() => window.__sheet?.done === true, null, { timeout: 60_000 });
+  let page;
+  // One retry: across a full run Chrome very occasionally stalls a load.
+  for (let attempt = 1; ; attempt += 1) {
+    page = await browser.newPage({ viewport: { width: 816, height: 1056 } });
+    try {
+      await page.goto(base + path, { waitUntil: 'load' });
+      await page.waitForFunction(() => window.__sheet?.done === true, null, { timeout: 60_000 });
+      break;
+    } catch (error) {
+      await page.close();
+      if (attempt === 2) throw error;
+    }
+  }
   const layout = await page.evaluate(() => window.__sheet);
   if (layout.overflowing.length > 0) {
     await page.close();
@@ -320,14 +352,15 @@ async function layOut(browser, base, pages, essay, masthead, setting) {
 }
 
 /** Sets the essay at the nearest setting whose last page is decently
- * filled. If no setting within reach manages it, the house setting stands:
- * a few points of fill are not worth a visibly looser sheet. */
+ * filled. If none manages it, slightly smaller type may take the whole
+ * last page off; failing that the house setting stands, as a few points
+ * of fill are not worth a visibly looser sheet. */
 async function renderEssay(browser, base, pages, essay, masthead) {
   let best;
+  let good = false;
   for (const setting of SETTINGS) {
     const candidate = await layOut(browser, base, pages, essay, masthead, setting);
-    const { layout } = candidate;
-    const good = layout.pages === 1 || layout.lastPageFill >= MIN_LAST_PAGE_FILL;
+    good = candidate.layout.pages === 1 || candidate.layout.lastPageFill >= MIN_LAST_PAGE_FILL;
     if (good || !best) {
       await best?.page.close();
       best = candidate;
@@ -335,6 +368,16 @@ async function renderEssay(browser, base, pages, essay, masthead) {
       await candidate.page.close();
     }
     if (good) break;
+  }
+  // Smaller type only to take a whole page off; otherwise the house stands.
+  for (const setting of good ? [] : SMALLER_SETTINGS) {
+    const candidate = await layOut(browser, base, pages, essay, masthead, setting);
+    if (candidate.layout.pages < best.layout.pages && candidate.layout.lastPageFill >= 0.5) {
+      await best.page.close();
+      best = candidate;
+      break;
+    }
+    await candidate.page.close();
   }
   const pdf = await best.page.pdf({ preferCSSPageSize: true, printBackground: true, tagged: true });
   await best.page.close();
@@ -371,7 +414,7 @@ async function main() {
       console.log(
         `${essay.id.padEnd(15)} ${String(layout.pages).padStart(2)} pp  last page ${Math.round(layout.lastPageFill * 100)
           .toString()
-          .padStart(3)}%  gap ${setting.paragraphGap}px leading ${setting.leading}px  ${(pdf.length / 1024).toFixed(0)} KB`
+          .padStart(3)}%  size ${setting.size}px gap ${setting.paragraphGap}px leading ${setting.leading}px  ${(pdf.length / 1024).toFixed(0)} KB`
       );
     }
   } finally {
