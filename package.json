@@ -14,6 +14,7 @@
     "generate:printings": "node scripts/generate-printings.mjs",
     "generate:antifederalist-pages": "node scripts/generate-antifederalist-pages.mjs",
     "generate:social-cards": "node scripts/generate-social-cards.mjs",
+    "generate:pdfs": "pnpm build && node scripts/generate-pdfs.mjs",
     "generate:x-header": "node scripts/generate-x-header.mjs",
     "generate:email-content": "node scripts/generate-email-content.mjs && node scripts/generate-debate-migration.mjs",
     "build": "pnpm validate:content && ASTRO_TELEMETRY_DISABLED=1 astro build",

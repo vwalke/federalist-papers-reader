@@ -1,0 +1,353 @@
+/*
+ * The downloadable newspaper sheet: one essay set in three columns on US
+ * Letter, white paper and black ink. scripts/generate-pdfs.mjs fills the
+ * template and prints it with headless Chrome.
+ *
+ * justif sets every line on screen before Chrome paginates, so the screen
+ * layout below must give each paragraph exactly the measure it will have
+ * in a printed column: the body is one column of --column-width on screen
+ * and becomes three columns of that same width in print. All geometry is
+ * in CSS px (96 per inch) so the two widths agree to the pixel.
+ */
+
+@font-face {
+  font-family: 'IM FELL DW Pica';
+  font-style: normal;
+  font-weight: 400;
+  src: url('/fonts/im-fell-dw-pica/files/im-fell-dw-pica-latin-400-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'IM FELL DW Pica';
+  font-style: italic;
+  font-weight: 400;
+  src: url('/fonts/im-fell-dw-pica/files/im-fell-dw-pica-latin-400-italic.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'IM FELL English';
+  font-style: normal;
+  font-weight: 400;
+  src: url('/fonts/im-fell-english/files/im-fell-english-latin-400-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'IM FELL English';
+  font-style: italic;
+  font-weight: 400;
+  src: url('/fonts/im-fell-english/files/im-fell-english-latin-400-italic.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'IM FELL English SC';
+  font-style: normal;
+  font-weight: 400;
+  src: url('/fonts/im-fell-english-sc/files/im-fell-english-sc-latin-400-normal.woff2') format('woff2');
+}
+
+:root {
+  /* Letter is 816 × 1056 px. 48px side margins leave a 720px measure:
+     three 228px columns and two 18px gutters. */
+  --page-margin-top: 60px;
+  --page-margin-side: 48px;
+  --page-margin-bottom: 60px;
+  --column-width: 228px;
+  --column-gap: 18px;
+
+  --ink: oklch(0.19 0.018 70);
+  --verdigris: oklch(0.42 0.075 188);
+  --rule: color-mix(in oklab, var(--ink) 72%, transparent);
+  --column-rule: color-mix(in oklab, var(--ink) 45%, transparent);
+
+  --font-period-display: 'IM FELL English', Georgia, serif;
+  --font-period-sc: 'IM FELL English SC', 'IM FELL English', Georgia, serif;
+  --font-period-body: 'IM FELL DW Pica', Georgia, serif;
+
+  /* The leading every vertical measure below is built on. */
+  --body-size: 12.6px;
+  --body-leading: 16.4px;
+  --paragraph-gap: 3px;
+}
+
+@page {
+  size: letter;
+  margin: var(--page-margin-top) var(--page-margin-side) var(--page-margin-bottom);
+
+  /* The running head's text is written per essay by the generator. */
+  @top-left {
+    vertical-align: bottom;
+    padding-bottom: 14px;
+    color: var(--ink);
+    font: italic 400 10px/1 var(--font-period-display);
+  }
+
+  @top-right {
+    vertical-align: bottom;
+    padding-bottom: 14px;
+    color: var(--ink);
+    font: 400 9px/1 var(--font-period-sc);
+    letter-spacing: 0.06em;
+  }
+
+  @bottom-left {
+    content: 'FederalistReader.org · The Period Press';
+    vertical-align: top;
+    padding-top: 22px;
+    color: var(--ink);
+    font: 400 8px/1 var(--font-period-sc);
+    letter-spacing: 0.06em;
+  }
+
+  @bottom-right {
+    content: counter(page);
+    vertical-align: top;
+    padding-top: 20px;
+    color: var(--ink);
+    font: 400 9.5px/1 var(--font-period-display);
+    font-variant-numeric: oldstyle-nums;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  background: #fff;
+  color: var(--ink);
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-period-body);
+  font-kerning: normal;
+  font-synthesis: none;
+}
+
+.sheet {
+  inline-size: calc(var(--column-width) * 3 + var(--column-gap) * 2);
+}
+
+@media screen {
+  /* Mirror the printed page box, so the measurements the generator takes
+     on screen describe the page. */
+  .sheet {
+    margin: var(--page-margin-top) var(--page-margin-side);
+  }
+}
+
+/* Masthead: the site's nameplate art over its double rules and dateline. */
+
+.masthead__art {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+}
+
+.masthead__art svg {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+}
+
+/* The art's own warm ink becomes the sheet's ink. */
+.masthead__art [fill] {
+  fill: var(--ink);
+}
+
+.masthead__art [stroke] {
+  stroke: var(--ink);
+}
+
+.masthead__issue {
+  display: grid;
+  gap: 4px;
+  margin-block-start: 6px;
+}
+
+/* The Journal rules its nameplate off with a single thin line, as the
+   site's Greenleaf stack does, closing on the same double rule. */
+.sheet--new-york-journal .masthead__issue {
+  margin-block-start: 8px;
+}
+
+.masthead__double-rule {
+  display: block;
+  block-size: 4px;
+  border-block: 0.75px solid var(--rule);
+}
+
+.masthead__rule {
+  display: block;
+  border-block-start: 0.75px solid var(--rule);
+}
+
+.masthead__dateline {
+  margin: 0;
+  font: 400 11px/1.2 var(--font-period-sc);
+  letter-spacing: 0.08em;
+  text-align: center;
+}
+
+/* Essay heading, centred over the three columns. */
+
+.essay-heading {
+  margin: 16px 0 14px;
+  text-align: center;
+}
+
+.essay-heading__title {
+  margin: 0;
+  font: 400 23px/1.1 var(--font-period-display);
+  font-variant-ligatures: common-ligatures discretionary-ligatures historical-ligatures contextual;
+  letter-spacing: 0.02em;
+}
+
+.essay-heading__topic {
+  margin: 5px auto 0;
+  max-inline-size: 600px;
+  font: italic 400 13.5px/1.3 var(--font-period-display);
+  text-wrap: balance;
+}
+
+.essay-heading__recipient {
+  margin: 3px 0 0;
+  font: italic 400 12.5px/1.3 var(--font-period-display);
+}
+
+/* Body. */
+
+.essay-body {
+  font-size: var(--body-size);
+  line-height: var(--body-leading);
+  font-variant-ligatures: common-ligatures discretionary-ligatures historical-ligatures contextual;
+  font-variant-numeric: oldstyle-nums;
+  hyphens: manual;
+}
+
+@media screen {
+  .essay-body {
+    inline-size: var(--column-width);
+  }
+}
+
+@media print {
+  .essay-body {
+    columns: 3 var(--column-width);
+    column-gap: var(--column-gap);
+    column-rule: 0.5px solid var(--column-rule);
+    column-fill: balance;
+  }
+}
+
+.essay-body p,
+.essay-body li {
+  margin: 0;
+  text-align: justify;
+  orphans: 2;
+  widows: 2;
+}
+
+.essay-body > p + p,
+.essay-body > ol + p,
+.essay-body > p + ol {
+  margin-block-start: var(--paragraph-gap);
+}
+
+.essay-body > p {
+  text-indent: 1.1em;
+}
+
+.essay-body > p:first-child {
+  text-indent: 0;
+}
+
+/* Three lines deep: the cap's height spans the first three lines and its
+   baseline sits on the third. A real element, not ::first-letter (see
+   readEssay in the generator); justif keeps a leading float. */
+.drop-cap {
+  float: left;
+  /* Ink from line one's cap height to line three's baseline; the negative
+     bottom margin keeps the float box within those three lines. */
+  margin: 5px 4px -4px -1px;
+  color: var(--verdigris);
+  font: 400 calc(var(--body-leading) * 3.5) / 0.82 var(--font-period-display);
+}
+
+/* Numbered articles inside an essay (Nos. 43, 44 and 58) hang their
+   figures in the paragraph indent. */
+.essay-body > ol {
+  margin: 0;
+  padding-inline-start: 1.1em;
+}
+
+.essay-body > ol > li {
+  padding-inline-start: 0.2em;
+}
+
+.essay-body > ol > li + li {
+  margin-block-start: var(--paragraph-gap);
+}
+
+.essay-body > ol > li::marker {
+  font-variant-numeric: oldstyle-nums;
+}
+
+/* Publius signs flush right at the foot of the essay, letterspaced, as on
+   the site. The source text is the bare word; the period is presentation. */
+.essay-body > .essay-signature {
+  margin-block-start: 4px;
+  /* Trailing letter-space would push the period off flush right. */
+  margin-inline-end: -0.3em;
+  break-before: avoid;
+  break-inside: avoid;
+  letter-spacing: 0.3em;
+  text-align: end;
+  text-indent: 0;
+  text-transform: uppercase;
+}
+
+.essay-body > .essay-signature::after {
+  content: '.';
+}
+
+/* The printed notes that follow the signature, in a smaller size under a
+   short rule. Set ragged: justified at this size and hanging indent the
+   short notes run loose. */
+.essay-notes {
+  margin-block-start: 10px;
+  font-size: 10.6px;
+  line-height: 13.6px;
+}
+
+.essay-notes::before {
+  content: '';
+  display: block;
+  inline-size: 3em;
+  margin-block-end: 7px;
+  border-block-start: 0.5px solid var(--rule);
+}
+
+.essay-notes ol {
+  margin: 0;
+  padding-inline-start: 1.3em;
+}
+
+.essay-notes > p,
+.essay-notes li {
+  margin: 0;
+  text-align: start;
+}
+
+.essay-notes > * + *,
+.essay-notes li + li {
+  margin-block-start: 3px;
+}
+
+.essay-notes li::marker {
+  font-variant-numeric: oldstyle-nums;
+}
