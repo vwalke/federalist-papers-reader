@@ -1,10 +1,28 @@
-<aside class="essay-share" aria-label="Share this paper">
+---
+interface Props {
+  /** The essay's newspaper sheet under public/pdf/, e.g. "federalist-16". */
+  pdf: string;
+  prompt?: string;
+  label?: string;
+  /** The Federalist coda offers the copy-link action beside the download. */
+  copyLink?: boolean;
+}
+
+const { pdf, prompt = 'Share this paper', label = prompt, copyLink = true } = Astro.props;
+---
+
+<aside class="essay-share" aria-label={label}>
   <span class="essay-share__ornament" aria-hidden="true">✦</span>
-  <p class="essay-share__prompt">Share this paper</p>
+  <p class="essay-share__prompt">{prompt}</p>
   <div class="essay-share__actions">
-    <button type="button" class="essay-share__action" data-share-copy>
-      <span data-copy-label aria-live="polite">Copy link</span>
-    </button>
+    {copyLink && (
+      <button type="button" class="essay-share__action" data-share-copy>
+        <span data-copy-label aria-live="polite">Copy link</span>
+      </button>
+    )}
+    <a class="essay-share__action" href={`/pdf/${pdf}.pdf`} download={`${pdf}.pdf`} type="application/pdf">
+      Download PDF
+    </a>
   </div>
 </aside>
 
