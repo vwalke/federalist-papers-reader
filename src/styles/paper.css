@@ -985,6 +985,64 @@
   .essay-heading__recipient {
     font-family: var(--font-reading);
   }
+
+  /* justif sets each screen line as its own run; in the one wide print
+     column those runs would land mid-line. Rather than re-run justif when
+     the browser announces printing (PR #11: hanging punctuation clipped,
+     and Safari snapshots the page first), these rules dissolve its markup
+     back into the native justified baseline, so they hold however and
+     whenever the page is printed, even if justif re-runs at print width
+     first. A paragraph justif leaves in native layout still carries an
+     inline hang (text-indent), so the reset covers every paragraph. */
+  [data-reading-mode='gazette'] .essay-body > p:not(.essay-signature) {
+    hyphens: auto !important;
+    text-align: justify !important;
+    text-indent: 0 !important;
+  }
+
+  .essay-body p[data-justif] :is(.justif-seg, .justif-hyphen) {
+    white-space: normal !important;
+  }
+
+  /* Essay source carries no inline styles, so every one inside an enhanced
+     paragraph is justif's per-line spacing, stretch, or hanging margin. */
+  .essay-body p[data-justif] [style]:not(.justif-float-source) {
+    margin-inline: 0 !important;
+    font-feature-settings: inherit !important;
+    font-kerning: inherit !important;
+    font-stretch: inherit !important;
+    letter-spacing: inherit !important;
+    word-spacing: inherit !important;
+  }
+
+  /* The line-end hyphen and break marks, and the forced breaks beside the
+     drop cap, whose joining spaces justif shrinks to nothing. */
+  .essay-body p[data-justif] :is(.justif-hyphen, .justif-break)::after {
+    content: none !important;
+  }
+
+  .essay-body p[data-justif] .justif-soft-break {
+    display: none !important;
+  }
+
+  .essay-body p[data-justif] .justif-joint:not(.justif-joint-void) {
+    font-size: inherit !important;
+    line-height: inherit !important;
+  }
+
+  /* justif floats the initial in a span sized in screen pixels and unsets
+     ::first-letter; return the span to plain text and re-set the drop cap
+     with the same values as the screen rule. */
+  .essay-body p[data-justif] .justif-float-source {
+    all: unset !important;
+  }
+
+  .essay-body > p[data-justif-dropcap]:first-child::first-letter {
+    float: left !important;
+    margin: 0.03em 0.08em 0 0 !important;
+    color: var(--color-verdigris) !important;
+    font: 400 3.85em/0.74 var(--font-display) !important;
+  }
 }
 
 .essay-theme-link,
