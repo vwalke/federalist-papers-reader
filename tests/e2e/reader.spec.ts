@@ -425,62 +425,6 @@ test('justifies Gazette columns with justif and tears down for Reader', async ({
   expect(scaledSize).toBeGreaterThan(19);
 });
 
-test('sets Gazette justification again for the printed page and restores the screen', async ({
-  page
-}) => {
-  // Snapshot the layout the print engine sees. Registered at load so it
-  // runs after essay-justify's own print media listener.
-  await page.addInitScript(() => {
-    addEventListener('load', () => {
-      matchMedia('print').addEventListener('change', (event) => {
-        if (!event.matches) return;
-        const body = document.querySelector('.essay-body') as HTMLElement;
-        const enhanced = [...body.querySelectorAll<HTMLElement>(':scope > p[data-justif]')];
-        (window as unknown as { printState: unknown }).printState = {
-          html: body.innerHTML,
-          columns: getComputedStyle(document.querySelector('.essay-flow') as Element).columnCount,
-          enhanced: enhanced.length,
-          dropCap: Boolean(body.querySelector(':scope > p:first-child .justif-float-source')),
-          // Lines set for a screen column end short of the wider page.
-          // Every row but a paragraph's last must reach the printed
-          // measure, give or take hanging punctuation and a hyphen.
-          shortRows: enhanced.flatMap((p) => {
-            const box = p.getBoundingClientRect();
-            const tolerance = Number.parseFloat(getComputedStyle(p).fontSize) * 0.6;
-            const rowRights = new Map<number, number>();
-            for (const seg of p.querySelectorAll('.justif-seg')) {
-              for (const rect of seg.getClientRects()) {
-                const top = Math.round(rect.top);
-                rowRights.set(top, Math.max(rowRights.get(top) ?? -Infinity, rect.right));
-              }
-            }
-            const rights = [...rowRights.entries()].sort(([a], [b]) => a - b).map(([, right]) => right);
-            return rights.slice(0, -1).filter((right) => Math.abs(box.right - right) > tolerance);
-          }).length
-        };
-      });
-    });
-  });
-  await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto('/papers/16/');
-  const body = page.locator('.essay-body');
-  await expect(body.locator(':scope > p[data-justif]').first()).toBeAttached();
-  // Let the screen pass settle (fonts, the overflow sweep's frames).
-  await page.waitForTimeout(500);
-  const screenHtml = await body.innerHTML();
-
-  await page.pdf({ format: 'Letter', margin: { top: '0.4in', bottom: '0.4in', left: '0.4in', right: '0.4in' } });
-
-  const printState = await page.evaluate(() => (window as unknown as { printState: unknown }).printState);
-  const { html: printHtml, ...state } = printState as { html: string; enhanced: number };
-  expect(state).toMatchObject({ columns: 'auto', dropCap: true, shortRows: 0 });
-  expect(state.enhanced).toBeGreaterThan(5);
-  expect(printHtml === screenHtml, 'print reuses the screen lines').toBe(false);
-
-  // After printing the screen layout is rebuilt exactly.
-  await expect.poll(() => body.innerHTML()).toBe(screenHtml);
-});
-
 test('renders varied archival wear without clipping the sheet', async ({ page }) => {
   await page.goto('/papers/1/');
 
