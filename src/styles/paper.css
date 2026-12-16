@@ -977,11 +977,6 @@
     font-size: 11pt;
   }
 
-  /* Never slice the previous/next card across a page break. */
-  .essay-navigation {
-    break-inside: avoid;
-  }
-
   .essay-heading__title,
   .essay-heading__recipient {
     font-family: var(--font-reading);
