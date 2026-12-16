@@ -103,7 +103,7 @@ One restrained entrance may reveal the masthead and rules as if a press sheet ha
 - 736–1087px: single- or two-column Gazette depending on actual measure; compact horizontal controls.
 - 1088px and above: up to three Gazette columns inside a bounded sheet.
 - At 200% zoom, the layout follows the same content-driven collapse rather than clipping.
-- Print removes controls and background material, uses one black-on-white column, and includes commentary.
+- Print removes controls and background material, uses one black-on-white column, and includes commentary. Gazette essays print with the browser's native justification and hyphenation: the print stylesheet dissolves justif's screen lines (and any it sets at print width) back into plain text, keeping the drop cap, so nothing depends on scripts running before the page is captured. The newspaper PDF is where justif sets the printed page.
 
 ## Paper Material and Wear
 
