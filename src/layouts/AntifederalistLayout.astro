@@ -9,6 +9,7 @@ import '@fontsource/im-fell-great-primer/latin-400-italic.css';
 import '@fontsource/im-fell-english-sc/latin-400.css';
 
 import Commentary from '../components/Commentary.astro';
+import EssayShare from '../components/EssayShare.astro';
 import GazetteMasthead from '../components/GazetteMasthead.astro';
 import PaperWear from '../components/PaperWear.astro';
 import ReadingToolbar from '../components/ReadingToolbar.astro';
@@ -153,6 +154,11 @@ const readLabel = next ? 'Next →' : 'The opposition shelf →';
         </ul>
       </nav>
     )}
+
+    {/* After the replies, so the commentary-to-replies rule join holds. */}
+    <div class="essay-coda essay-coda--single">
+      <EssayShare pdf={slug} prompt="Keep this essay" copyLink={false} />
+    </div>
 
     {pageImage && strip && (
       <aside class="essay-first-appearance" aria-label="As it first appeared">

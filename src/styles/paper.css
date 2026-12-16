@@ -472,6 +472,10 @@
     align-items: start;
   }
 
+  .essay-coda--single {
+    grid-template-columns: 1fr;
+  }
+
   .essay-coda .essay-share + .essay-share {
     border-inline-start: 1px solid color-mix(in oklab, var(--color-rule) 60%, transparent);
   }
