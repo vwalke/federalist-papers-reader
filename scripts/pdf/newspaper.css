@@ -90,12 +90,13 @@
   }
 
   @bottom-left {
+    /* Mixed case in upright Fell English, as in the approved sample. */
     content: 'FederalistReader.org · The Period Press';
     vertical-align: top;
-    padding-top: 22px;
+    padding-top: 21px;
     color: var(--ink);
-    font: 400 8px/1 var(--font-period-sc);
-    letter-spacing: 0.06em;
+    font: 400 8.5px/1 var(--font-period-display);
+    letter-spacing: 0.02em;
   }
 
   @bottom-right {
