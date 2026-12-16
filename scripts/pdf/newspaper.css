@@ -271,11 +271,15 @@ body {
    readEssay in the generator); justif keeps a leading float. */
 .drop-cap {
   float: left;
-  /* Ink from line one's cap height to line three's baseline; the negative
-     bottom margin keeps the float box within those three lines. */
-  margin: 5px 4px -4px -1px;
+  /* Ink from line one's cap height to line three's baseline, with the
+     float box ending a tenth of a line inside line three: justif narrows
+     every line the box overlaps, and wants a little slack. The tight
+     line-height and leading-scaled top margin place the glyph; a relative
+     offset would too, but positioned boxes paint last and the cap would
+     then extract at the end of the page's text. */
+  margin: calc(var(--body-leading) * 0.585) 4px 0 -1px;
   color: var(--verdigris);
-  font: 400 calc(var(--body-leading) * 3.5) / 0.82 var(--font-period-display);
+  font: 400 calc(var(--body-leading) * 3.5) / 0.66 var(--font-period-display);
 }
 
 /* Numbered articles inside an essay (Nos. 43, 44 and 58) hang their
